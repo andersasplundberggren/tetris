@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tetris Spel</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: white;
+        }
+
+        .game-container {
+            display: flex;
+            gap: 30px;
+            align-items: flex-start;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 30px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .game-board {
+            position: relative;
+            background: #000;
+            border: 3px solid #333;
+            border-radius: 10px;
+            box-shadow: inset 0 0 20px rgba(0, 255, 255, 0.3);
+        }
+
+        #gameCanvas {
+            display: block;
+            border-radius: 7px;
+        }
+
+        .game-info {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 200px;
+        }
+
+        .info-panel {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            backdrop-filter: blur(5px);
+        }
+
+        .info-panel h3 {
+            margin-bottom: 10px;
+            color: #00ffff;
+            font-size: 18px;
+            text-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+        }
+
+        .score {
+            font-size: 24px;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .next-piece {
+            width: 120px;
+            height: 120px;
+            background: #000;
+            border: 2px solid #333;
+            border-radius: 5px;
+            margin: 0 auto;
+        }
+
+        .controls {
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .controls h3 {
+            margin-bottom: 15px;
+        }
+
+        .control-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .key {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            display: none;
+            z-index: 1000;
+        }
+
+        .game-over h2 {
+            color: #ff6b6b;
+            margin-bottom: 15px;
+            font-size: 28px;
+        }
+
+        .restart-btn {
+            background: linear-gradient(45deg, #00ffff, #0080ff);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            margin-top: 15px;
+            transition: transform 0.2s;
+        }
+
+        .restart-btn:hover {
+            transform: scale(1.05);
+        }
+
+        @media (max-width: 768px) {
+            .game-container {
+                flex-direction: column;
+                padding: 20px;
+            }
+            
+            .game-info {
+                flex-direction: row;
+                justify-content: space-between;
+                min-width: auto;
+            }
+            
+            .info-panel {
+                flex: 1;
+                margin: 0 5px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="game-board">
+            <canvas id="gameCanvas" width="300" height="600"></canvas>
+            <div class="game-over" id="gameOver">
+                <h2>Spelet Slut!</h2>
+                <p>Poäng: <span id="finalScore">0</span></p>
+                <p>Rader: <span id="finalLines">0</span></p>
+                <button class="restart-btn" onclick="restartGame()">Spela Igen</button>
+            </div>
+        </div>
+
+        <div class="game-info">
+            <div class="info-panel">
+                <h3>Poäng</h3>
+                <div class="score" id="score">0</div>
+            </div>
+
+            <div class="info-panel">
+                <h3>Rader</h3>
+                <div class="score" id="lines">0</div>
+            </div>
+
+            <div class="info-panel">
+                <h3>Nivå</h3>
+                <div class="score" id="level">1</div>
+            </div>
+
+            <div class="info-panel">
+                <h3>Nästa Pjäs</h3>
+                <canvas class="next-piece" id="nextCanvas" width="120" height="120"></canvas>
+            </div>
+
+            <div class="info-panel controls">
+                <h3>Kontroller</h3>
+                <div class="control-item">
+                    <span>Vänster:</span>
+                    <span class="key">←</span>
+                </div>
+                <div class="control-item">
+                    <span>Höger:</span>
+                    <span class="key">→</span>
+                </div>
+                <div class="control-item">
+                    <span>Ner:</span>
+                    <span class="key">↓</span>
+                </div>
+                <div class="control-item">
+                    <span>Rotera:</span>
+                    <span class="key">↑</span>
+                </div>
+                <div class="control-item">
+                    <span>Pausa:</span>
+                    <span class="key">Space</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Spelvariabler
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const nextCanvas = document.getElementById('nextCanvas');
+        const nextCtx = nextCanvas.getContext('2d');
+        
+        const BOARD_WIDTH = 10;
+        const BOARD_HEIGHT = 20;
+        const BLOCK_SIZE = 30;
+        
+        let board = Array(BOARD_HEIGHT).fill().map(() => Array(BOARD_WIDTH).fill(0));
+        let score = 0;
+        let lines = 0;
+        let level = 1;
+        let gameRunning = true;
+        let isPaused = false;
+        let dropTime = 0;
+        let dropInterval = 1000;
+
+        // Tetris-pjäser (tetrominoes)
+        const PIECES = [
+            {
+                shape: [
+                    [1, 1, 1, 1]
+                ],
+                color: '#00ffff'
+            },
+            {
+                shape: [
+                    [1, 1],
+                    [1, 1]
+                ],
+                color: '#ffff00'
+            },
+            {
+                shape: [
+                    [0, 1, 0],
+                    [1, 1, 1]
+                ],
+                color: '#800080'
+            },
+            {
+                shape: [
+                    [0, 1, 1],
+                    [1, 1, 0]
+                ],
+                color: '#00ff00'
+            },
+            {
+                shape: [
+                    [1, 1, 0],
+                    [0, 1, 1]
+                ],
+                color: '#ff0000'
+            },
+            {
+                shape: [
+                    [1, 0, 0],
+                    [1, 1, 1]
+                ],
+                color: '#ffa500'
+            },
+            {
+                shape: [
+                    [0, 0, 1],
+                    [1, 1, 1]
+                ],
+                color: '#0000ff'
+            }
+        ];
+
+        let currentPiece = null;
+        let nextPiece = null;
+
+        // Skapa ny pjäs
+        function createPiece() {
+            if (!nextPiece) {
+                nextPiece = {
+                    ...PIECES[Math.floor(Math.random() * PIECES.length)],
+                    x: Math.floor(BOARD_WIDTH / 2) - 1,
+                    y: 0
+                };
+            }
+            
+            currentPiece = nextPiece;
+            nextPiece = {
+                ...PIECES[Math.floor(Math.random() * PIECES.length)],
+                x: Math.floor(BOARD_WIDTH / 2) - 1,
+                y: 0
+            };
+
+            if (collision(currentPiece, 0, 0)) {
+                gameOver();
+            }
+        }
+
+        // Kontrollera kollision
+        function collision(piece, moveX, moveY) {
+            for (let y = 0; y < piece.shape.length; y++) {
+                for (let x = 0; x < piece.shape[y].length; x++) {
+                    if (piece.shape[y][x]) {
+                        let newX = piece.x + x + moveX;
+                        let newY = piece.y + y + moveY;
+                        
+                        if (newX < 0 || newX >= BOARD_WIDTH || 
+                            newY >= BOARD_HEIGHT || 
+                            (newY >= 0 && board[newY][newX])) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        // Rotera pjäs
+        function rotatePiece(piece) {
+            const rotated = piece.shape[0].map((_, i) =>
+                piece.shape.map(row => row[i]).reverse()
+            );
+            return { ...piece, shape: rotated };
+        }
+
+        // Placera pjäs på brädet
+        function placePiece() {
+            for (let y = 0; y < currentPiece.shape.length; y++) {
+                for (let x = 0; x < currentPiece.shape[y].length; x++) {
+                    if (currentPiece.shape[y][x]) {
+                        board[currentPiece.y + y][currentPiece.x + x] = currentPiece.color;
+                    }
+                }
+            }
+        }
+
+        // Rensa fulla rader
+        function clearLines() {
+            let linesCleared = 0;
+            for (let y = BOARD_HEIGHT - 1; y >= 0; y--) {
+                if (board[y].every(cell => cell !== 0)) {
+                    board.splice(y, 1);
+                    board.unshift(Array(BOARD_WIDTH).fill(0));
+                    linesCleared++;
+                    y++; // Kontrollera samma rad igen
+                }
+            }
+            
+            if (linesCleared > 0) {
+                lines += linesCleared;
+                score += linesCleared * 100 * level;
+                level = Math.floor(lines / 10) + 1;
+                dropInterval = Math.max(50, 1000 - (level - 1) * 50);
+                updateDisplay();
+            }
+        }
+
+        // Rita brädet
+        function drawBoard() {
+            // Rensa canvas
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Rita placerade block
+            for (let y = 0; y < BOARD_HEIGHT; y++) {
+                for (let x = 0; x < BOARD_WIDTH; x++) {
+                    if (board[y][x]) {
+                        drawBlock(ctx, x, y, board[y][x]);
+                    }
+                }
+            }
+        }
+
+        // Rita pjäs
+        function drawPiece(context, piece, offsetX = 0, offsetY = 0) {
+            if (!piece) return;
+            
+            for (let y = 0; y < piece.shape.length; y++) {
+                for (let x = 0; x < piece.shape[y].length; x++) {
+                    if (piece.shape[y][x]) {
+                        drawBlock(context, 
+                            piece.x + x + offsetX, 
+                            piece.y + y + offsetY, 
+                            piece.color);
+                    }
+                }
+            }
+        }
+
+        // Rita ett block
+        function drawBlock(context, x, y, color) {
+            const blockX = x * BLOCK_SIZE;
+            const blockY = y * BLOCK_SIZE;
+            
+            // Huvudfärg
+            context.fillStyle = color;
+            context.fillRect(blockX, blockY, BLOCK_SIZE, BLOCK_SIZE);
+            
+            // Border för 3D-effekt
+            context.fillStyle = 'rgba(255, 255, 255, 0.3)';
+            context.fillRect(blockX, blockY, BLOCK_SIZE, 2);
+            context.fillRect(blockX, blockY, 2, BLOCK_SIZE);
+            
+            context.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            context.fillRect(blockX, blockY + BLOCK_SIZE - 2, BLOCK_SIZE, 2);
+            context.fillRect(blockX + BLOCK_SIZE - 2, blockY, 2, BLOCK_SIZE);
+        }
+
+        // Rita nästa pjäs
+        function drawNextPiece() {
+            nextCtx.fillStyle = '#000';
+            nextCtx.fillRect(0, 0, nextCanvas.width, nextCanvas.height);
+            
+            if (nextPiece) {
+                const offsetX = (4 - nextPiece.shape[0].length) / 2;
+                const offsetY = (4 - nextPiece.shape.length) / 2;
+                
+                for (let y = 0; y < nextPiece.shape.length; y++) {
+                    for (let x = 0; x < nextPiece.shape[y].length; x++) {
+                        if (nextPiece.shape[y][x]) {
+                            const blockX = (offsetX + x) * 30;
+                            const blockY = (offsetY + y) * 30;
+                            
+                            nextCtx.fillStyle = nextPiece.color;
+                            nextCtx.fillRect(blockX, blockY, 30, 30);
+                            
+                            nextCtx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                            nextCtx.fillRect(blockX, blockY, 30, 2);
+                            nextCtx.fillRect(blockX, blockY, 2, 30);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Uppdatera display
+        function updateDisplay() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('lines').textContent = lines;
+            document.getElementById('level').textContent = level;
+        }
+
+        // Tangentbordskontroller
+        document.addEventListener('keydown', (e) => {
+            if (!gameRunning || isPaused) return;
+            
+            switch(e.key) {
+                case 'ArrowLeft':
+                    e.preventDefault();
+                    if (!collision(currentPiece, -1, 0)) {
+                        currentPiece.x--;
+                    }
+                    break;
+                case 'ArrowRight':
+                    e.preventDefault();
+                    if (!collision(currentPiece, 1, 0)) {
+                        currentPiece.x++;
+                    }
+                    break;
+                case 'ArrowDown':
+                    e.preventDefault();
+                    if (!collision(currentPiece, 0, 1)) {
+                        currentPiece.y++;
+                        score++;
+                        updateDisplay();
+                    }
+                    break;
+                case 'ArrowUp':
+                    e.preventDefault();
+                    const rotated = rotatePiece(currentPiece);
+                    if (!collision(rotated, 0, 0)) {
+                        currentPiece = rotated;
+                    }
+                    break;
+            }
+        });
+
+        // Pausa-funktion
+        document.addEventListener('keydown', (e) => {
+            if (e.key === ' ') {
+                e.preventDefault();
+                isPaused = !isPaused;
+            }
+        });
+
+        // Game over
+        function gameOver() {
+            gameRunning = false;
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('finalLines').textContent = lines;
+            document.getElementById('gameOver').style.display = 'block';
+        }
+
+        // Starta om spelet
+        function restartGame() {
+            board = Array(BOARD_HEIGHT).fill().map(() => Array(BOARD_WIDTH).fill(0));
+            score = 0;
+            lines = 0;
+            level = 1;
+            dropInterval = 1000;
+            gameRunning = true;
+            isPaused = false;
+            currentPiece = null;
+            nextPiece = null;
+            document.getElementById('gameOver').style.display = 'none';
+            updateDisplay();
+            createPiece();
+            gameLoop();
+        }
+
+        // Huvudspelloop
+        function gameLoop(time = 0) {
+            if (!gameRunning) return;
+            
+            if (isPaused) {
+                requestAnimationFrame(gameLoop);
+                return;
+            }
+            
+            if (time - dropTime > dropInterval) {
+                if (currentPiece) {
+                    if (!collision(currentPiece, 0, 1)) {
+                        currentPiece.y++;
+                    } else {
+                        placePiece();
+                        clearLines();
+                        createPiece();
+                    }
+                } else {
+                    createPiece();
+                }
+                dropTime = time;
+            }
+            
+            // Rita allt
+            drawBoard();
+            if (currentPiece) {
+                drawPiece(ctx, currentPiece);
+            }
+            drawNextPiece();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Starta spelet
+        updateDisplay();
+        createPiece();
+        gameLoop();
+    </script>
+</body>
+</html>
